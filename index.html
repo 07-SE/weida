@@ -533,7 +533,7 @@
   .home-btns{ display:flex; gap:14px; flex-wrap:wrap; margin-top:8px; justify-content:center; }
   .home-btns button{
     display:flex; flex-direction:column; align-items:center; gap:4px;
-    min-width:224px; padding:15px 22px 13px;
+    min-width:186px; padding:15px 20px 13px;
     border:0; border-radius:22px; cursor:pointer;
     font:inherit; text-align:center; position:relative;
     transform:translate3d(calc(var(--dx,0) * 20px), calc(var(--dy,0) * 15px), 0);
@@ -560,6 +560,14 @@
     box-shadow:inset 0 0 0 1px rgba(140,180,225,.28);
   }
   .home-btns .btn-secondary:hover{ color:var(--text-hi,#eaf2ff); box-shadow:inset 0 0 0 1px rgba(140,180,225,.5); transform:translateY(-1px); }
+  .home-link{
+    margin:6px 0 0; padding:6px 10px; border:0; background:none; cursor:pointer;
+    font:inherit; font-size:12.5px; font-weight:700; letter-spacing:.04em; color:#8ff0b3;
+    border-bottom:1px dashed rgba(143,240,179,.5); border-radius:0;
+    transition:color .16s, border-color .16s, transform .12s;
+  }
+  .home-link:hover{ color:#c9ffe0; border-color:#c9ffe0; transform:translateY(-1px); }
+
   .home-facts{
     display:flex; align-items:center; justify-content:center; gap:18px; flex-wrap:wrap;
     margin:12px 0 0; padding:16px 0 0; list-style:none;
@@ -666,6 +674,17 @@
     text-shadow:0 1px 2px rgba(20,30,90,.5);
   }
   .seg button.on:hover{ filter:brightness(1.08); }
+
+  .invite-btn{
+    width:100%; height:34px; border-radius:10px; cursor:pointer; font:inherit;
+    font-size:12px; font-weight:700; color:#bcd0ff;
+    background:linear-gradient(180deg, rgba(80,110,255,.20), rgba(40,60,130,.28));
+    border:1px solid rgba(120,150,255,.38);
+    box-shadow:inset 0 1px 0 rgba(200,220,255,.20);
+    transition:transform .12s cubic-bezier(.2,.8,.2,1), filter .16s, box-shadow .18s;
+  }
+  .invite-btn:hover{ filter:brightness(1.18); transform:translateY(-1px); }
+  .invite-btn:active{ transform:translateY(0) scale(.985); }
 
   kbd{
     min-width:18px;
@@ -878,6 +897,28 @@
     box-shadow:inset 0 1px 0 rgba(255,255,255,.6), 0 10px 22px -12px rgba(255,209,102,.95); }
   .win-btn.ghost{ color:var(--text-low); background:transparent; box-shadow:inset 0 0 0 1px rgba(140,180,225,.2); }
   .win-btn.ghost:hover{ color:var(--text-hi); }
+
+  .skin-label{ margin:16px 0 8px; font-size:10.5px; font-weight:700; letter-spacing:.16em; color:#7d90a6; }
+  .skin-row{ display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; }
+  .skin-item{
+    display:flex; flex-direction:column; align-items:center; gap:6px;
+    padding:10px 6px; border-radius:12px; cursor:pointer; font:inherit;
+    color:#a9bccf; font-size:11.5px; font-weight:700;
+    background:linear-gradient(180deg, rgba(64,92,126,.42), rgba(22,36,54,.85));
+    border:1px solid rgba(140,180,225,.20);
+    box-shadow:inset 0 1px 0 rgba(205,232,255,.16);
+    transition:transform .12s cubic-bezier(.2,.8,.2,1), filter .16s, box-shadow .18s, border-color .18s;
+  }
+  .skin-item:hover{ filter:brightness(1.14); transform:translateY(-1px); }
+  .skin-item:active{ transform:translateY(0) scale(.98); }
+  .skin-item.on{
+    border-color:rgba(120,220,150,.8); color:#e6fff0;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.3), 0 0 0 1px rgba(120,220,150,.45), 0 10px 22px -14px rgba(87,211,140,.9);
+  }
+  .skin-item.locked{ opacity:.5; cursor:not-allowed; }
+  .skin-item.locked:hover{ transform:none; filter:none; }
+  .skin-swatch{ width:34px; height:34px; border-radius:50%; border:1px solid rgba(255,255,255,.22); box-shadow:inset 0 -4px 8px rgba(0,0,0,.35); }
+  .skin-item em{ font-style:normal; font-size:9.5px; font-weight:400; color:#7d90a6; line-height:1.45; text-align:center; }
 
   .opt-grid{ display:grid; grid-template-columns:1fr 1fr; gap:12px; perspective:800px; }
   .opt{
@@ -1093,6 +1134,10 @@
       <div class="row"><span>复位</span><b><kbd>Q</kbd><kbd>0</kbd><kbd>R</kbd></b></div>
     </div>
 
+    <div class="seg-block" id="invite-block">
+      <button type="button" class="invite-btn" id="invite-btn">叫上朋友（同键盘双人）</button>
+    </div>
+
     <div class="seg-block" id="next-level-block" hidden>
       <div class="seg">
         <button type="button" class="next-level" id="next-level">下一关 ▶</button>
@@ -1150,15 +1195,17 @@
     <p class="home-tagline">做一张坑图，发给朋友，看他破防</p>
     <p class="home-sub">双人同屏 · 单人也能二段跳 · 不用注册 —— 一条链接就能玩到你朋友做的关卡</p>
     <div class="home-btns">
-      <button type="button" class="btn-primary" id="home-edit"><b>编辑</b><span>30 秒做一张，生成分享链接</span></button>
-      <button type="button" class="btn-secondary" id="home-levels"><b>关卡</b><span>5 张官方关卡，双人 / 单人</span></button>
+      <button type="button" class="btn-primary" id="home-play"><b>开始游戏</b><span>一个人就能玩 · 空中二段跳</span></button>
+      <button type="button" class="btn-secondary" id="home-levels"><b>关卡</b><span>5 张官方关卡</span></button>
+      <button type="button" class="btn-secondary" id="home-edit"><b>编辑</b><span>30 秒做一张，发链接</span></button>
     </div>
+    <button type="button" class="home-link" id="home-skin">装扮 · 解锁角色与地块</button>
     <ul class="home-facts">
       <li><b>5</b> 张官方关卡</li>
       <li><i class="dot easy"></i>简单<i class="dot mid"></i>中等<i class="dot hard"></i>困难</li>
       <li>作者必须先通关才能分享</li>
     </ul>
-    <p class="home-keys">P1&nbsp;&nbsp;A / D / W &nbsp;&nbsp;·&nbsp;&nbsp; P2&nbsp;&nbsp;← / → / ↑</p>
+    <p class="home-keys">A / D / W 一个人玩 &nbsp;&nbsp;·&nbsp;&nbsp; 想双人再邀请朋友</p>
   </div>
 </div>
 
@@ -1193,8 +1240,8 @@
 
 <div class="modal-mask" id="play-mode" hidden>
   <div class="modal guide">
-    <p class="modal-title">这一关几人玩？</p>
-    <p class="modal-text">两个人一块键盘，才会出现"互相甩锅"的瞬间。</p>
+    <p class="modal-title">叫上朋友一起？</p>
+    <p class="modal-text">同一台电脑、一个键盘。不叫也行——一个人也能玩，空中还能再跳一次。</p>
     <div class="opt-grid">
       <button type="button" class="opt primary follow" id="play-duo">
         <b>双人合作</b>
@@ -1203,11 +1250,25 @@
         <span class="opt-go">开始 ▸</span>
       </button>
       <button type="button" class="opt follow" id="play-solo">
-        <b>单人挑战</b>
-        <em>一个人跑完，空中还能再跳一次</em>
+        <b>就我一个人</b>
+        <em>继续单人，空中可以再跳一次</em>
         <span class="opt-tag"><i>二段跳</i><i>无连坐</i></span>
         <span class="opt-go">开始 ▸</span>
       </button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-mask" id="skin-modal" hidden>
+  <div class="modal guide">
+    <p class="modal-title">装扮</p>
+    <p class="modal-text">通关官方关卡、成功分享，会陆续解锁新的角色和地块。</p>
+    <p class="skin-label">角色</p>
+    <div class="skin-row" id="skin-char-row"></div>
+    <p class="skin-label">地块</p>
+    <div class="skin-row" id="skin-tile-row"></div>
+    <div class="seg" style="margin-top:16px;">
+      <button type="button" id="skin-close">关闭</button>
     </div>
   </div>
 </div>
@@ -1787,6 +1848,7 @@
   var elHpP2 = document.getElementById('hp-p2');
   var elBackBtn = document.getElementById('back-btn');
   var elHome = document.getElementById('home');
+  var elHomePlay = document.getElementById('home-play');
   var elHomeEdit = document.getElementById('home-edit');
   var elHomeLevels = document.getElementById('home-levels');
   var elStarterModal = document.getElementById('starter-modal');
@@ -1902,7 +1964,85 @@
   var hurtCount = 0;                // 本局受伤次数
   var showBoxes = false;
 
-  var gameMode = 'duo';             // 'solo' | 'duo'（PC 默认双人）
+  /* ---------- 轻度解锁：角色皮肤 / 地块皮肤 ---------- */
+  var CHAR_SKINS = [
+    { id: 'classic', name: '小蓝',  hint: '默认',          main: '#4f7dff', main2: '#2b4eb8', cloth: '#a8c4ff', boot: '#16307a', acc: 'none' },
+    { id: 'cat',     name: '猫耳',  hint: '通关任意 1 关',  main: '#7a6bff', main2: '#3f31b8', cloth: '#d2cbff', boot: '#2a1f7a', acc: 'cat' },
+    { id: 'shades',  name: '墨镜',  hint: '通关第 3 关',    main: '#2fbf9f', main2: '#177a63', cloth: '#a8f0dc', boot: '#0d5044', acc: 'shades' },
+    { id: 'crown',   name: '皇冠',  hint: '通关第 5 关',    main: '#ffb03f', main2: '#b06e10', cloth: '#ffe6b8', boot: '#6b3f06', acc: 'crown' },
+    { id: 'goofy',   name: '搞怪',  hint: '成功分享 1 次',  main: '#ff6f9c', main2: '#a8255a', cloth: '#ffc6d8', boot: '#6b1436', acc: 'blush' }
+  ];
+  var TILE_SKINS = [
+    { id: 'grass', name: '草地', hint: '默认',
+      bg: ['#0d2018', '#091711', '#061009'], glow: 'rgba(120,220,150,.16)', grid: 'rgba(140,220,170,.085)',
+      tile: ['#22402d', '#152a1d'], cap: '#57b46c', bladeA: 'rgba(120,226,150,.85)', bladeB: 'rgba(90,200,124,.75)',
+      block: ['#4b3a24', '#3a2c1a', '#291f11'], blockShadow: '#1a1206',
+      blockHi: 'rgba(200,240,180,.30)', blockLeft: 'rgba(210,230,180,.10)', blockRim: 'rgba(160,210,140,.34)',
+      capTop: '#7ee08f', capBot: '#3f9a5c', capBladeA: 'rgba(150,245,175,.9)', capBladeB: 'rgba(110,220,140,.8)' },
+    { id: 'sand', name: '沙丘', hint: '通关 3 张官图',
+      bg: ['#241a0b', '#1a1207', '#100b04'], glow: 'rgba(240,200,110,.14)', grid: 'rgba(240,210,150,.075)',
+      tile: ['#6b5528', '#4a3a18'], cap: '#d9b45a', bladeA: 'rgba(245,215,130,.85)', bladeB: 'rgba(220,180,90,.7)',
+      block: ['#5b4526', '#43301a', '#2c2010'], blockShadow: '#150e05',
+      blockHi: 'rgba(255,235,190,.28)', blockLeft: 'rgba(255,240,200,.10)', blockRim: 'rgba(220,190,120,.32)',
+      capTop: '#f0cf7a', capBot: '#b08a35', capBladeA: 'rgba(255,240,160,.9)', capBladeB: 'rgba(235,200,120,.8)' },
+    { id: 'snow', name: '雪原', hint: '成功分享 3 次',
+      bg: ['#122532', '#0d1c27', '#08121a'], glow: 'rgba(180,230,255,.16)', grid: 'rgba(200,235,255,.075)',
+      tile: ['#517a92', '#35566a'], cap: '#e8f6ff', bladeA: 'rgba(235,250,255,.9)', bladeB: 'rgba(200,230,245,.8)',
+      block: ['#3f5563', '#2e4049', '#1f2c33'], blockShadow: '#0b1216',
+      blockHi: 'rgba(230,250,255,.30)', blockLeft: 'rgba(235,250,255,.10)', blockRim: 'rgba(200,235,255,.34)',
+      capTop: '#f4fbff', capBot: '#a9c6d6', capBladeA: 'rgba(255,255,255,.95)', capBladeB: 'rgba(220,240,250,.85)' }
+  ];
+
+  function levelRecord10(i) {
+    var list = officialList(10);
+    var def = OFFICIAL[list[i]];
+    if (!def) return null;
+    try { return JSON.parse(localStorage.getItem('weida_lvl_10_' + def.name) || 'null'); } catch (e) { return null; }
+  }
+  function clearedLevel10(i) {
+    var r = levelRecord10(i);
+    return !!(r && r.cleared);
+  }
+  function clearedOfficial10() {
+    var n = 0;
+    for (var i = 0; i < officialList(10).length; i++) { if (clearedLevel10(i)) n++; }
+    return n;
+  }
+  function shareTotal() {
+    try { return parseInt(localStorage.getItem('weida_share_total') || '0', 10) || 0; } catch (e) { return 0; }
+  }
+  function isSkinUnlocked(id, kind) {
+    if (kind === 'tile') {
+      if (id === 'grass') return true;
+      if (id === 'sand') return clearedOfficial10() >= 3;
+      if (id === 'snow') return shareTotal() >= 3;
+      return false;
+    }
+    if (id === 'classic') return true;
+    if (id === 'cat') return clearedOfficial10() >= 1;
+    if (id === 'shades') return clearedLevel10(2);
+    if (id === 'crown') return clearedLevel10(4);
+    if (id === 'goofy') return shareTotal() >= 1;
+    return false;
+  }
+  function curCharSkin() {
+    var id = lsGet('weida_char_skin') || 'classic';
+    for (var i = 0; i < CHAR_SKINS.length; i++) {
+      if (CHAR_SKINS[i].id === id && isSkinUnlocked(id, 'char')) return CHAR_SKINS[i];
+    }
+    return CHAR_SKINS[0];
+  }
+  function curTileSkin() {
+    var id = lsGet('weida_tile_skin') || 'grass';
+    for (var i = 0; i < TILE_SKINS.length; i++) {
+      if (TILE_SKINS[i].id === id && isSkinUnlocked(id, 'tile')) return TILE_SKINS[i];
+    }
+    return TILE_SKINS[0];
+  }
+  var skinRev = 0;                  // 换皮肤后 +1，触发重绘
+  /* 首帧结束后记录一次解锁快照，避免开局误报"解锁" */
+
+  var gameMode = 'solo';            // 'solo' | 'duo'（默认单人：先留住散客，双人作为邀请）
   var mapMode = 'semi';             // 地图模式：'blank' 空白 / 'semi' 半官图 / 'official' 官图
   /* 手机端判定：只在启动时判断一次；手机只兼容 6×6 */
   var MOBILE = (function () {
@@ -2428,6 +2568,81 @@
   var LS_DIFF = ['easy', 'easy', 'mid', 'hard', 'hard'];
   var LS_DIFF_LABEL = { easy: '简单', mid: '中等', hard: '困难' };
 
+  /* ---------- 装扮面板 ---------- */
+  function openSkinModal() {
+    renderSkinModal();
+    var m = document.getElementById('skin-modal');
+    if (m) m.hidden = false;
+  }
+  function renderSkinModal() {
+    var curC = curCharSkin(), curT = curTileSkin();
+    var charRow = document.getElementById('skin-char-row');
+    if (charRow) {
+      charRow.innerHTML = '';
+      for (var i = 0; i < CHAR_SKINS.length; i++) {
+        (function (sk) {
+          var un = isSkinUnlocked(sk.id, 'char');
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'skin-item' + (sk.id === curC.id ? ' on' : '') + (un ? '' : ' locked');
+          b.innerHTML = '<span class="skin-swatch" style="background:linear-gradient(160deg,' + sk.main + ',' + sk.main2 + ')"></span>'
+            + '<b>' + sk.name + '</b><em>' + (un ? (sk.id === curC.id ? '使用中' : '已解锁') : '🔒 ' + sk.hint) + '</em>';
+          b.addEventListener('click', function () {
+            if (!un) { flash('还没解锁：' + sk.hint); return; }
+            lsSet('weida_char_skin', sk.id);
+            skinRev++;
+            renderSkinModal();
+            flash('换上了：' + sk.name);
+          });
+          charRow.appendChild(b);
+        })(CHAR_SKINS[i]);
+      }
+    }
+    var tileRow = document.getElementById('skin-tile-row');
+    if (tileRow) {
+      tileRow.innerHTML = '';
+      for (var j = 0; j < TILE_SKINS.length; j++) {
+        (function (ts) {
+          var un = isSkinUnlocked(ts.id, 'tile');
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'skin-item' + (ts.id === curT.id ? ' on' : '') + (un ? '' : ' locked');
+          b.innerHTML = '<span class="skin-swatch" style="background:linear-gradient(160deg,' + ts.tile[0] + ',' + ts.cap + ')"></span>'
+            + '<b>' + ts.name + '</b><em>' + (un ? (ts.id === curT.id ? '使用中' : '已解锁') : '🔒 ' + ts.hint) + '</em>';
+          b.addEventListener('click', function () {
+            if (!un) { flash('还没解锁：' + ts.hint); return; }
+            lsSet('weida_tile_skin', ts.id);
+            skinRev++;
+            renderSkinModal();
+            flash('地块换成：' + ts.name);
+          });
+          tileRow.appendChild(b);
+        })(TILE_SKINS[j]);
+      }
+    }
+  }
+
+  var unlockSnapshot = null;
+  function unlockKeyString() {
+    var arr = [];
+    for (var i = 0; i < CHAR_SKINS.length; i++) if (isSkinUnlocked(CHAR_SKINS[i].id, 'char')) arr.push(CHAR_SKINS[i].id);
+    for (var j = 0; j < TILE_SKINS.length; j++) if (isSkinUnlocked(TILE_SKINS[j].id, 'tile')) arr.push(TILE_SKINS[j].id);
+    return arr.join(',');
+  }
+  function checkNewUnlocks() {
+    var now = unlockKeyString();
+    if (unlockSnapshot === null) { unlockSnapshot = now; return; }
+    if (now === unlockSnapshot) return;
+    var before = unlockSnapshot.split(',');
+    unlockSnapshot = now;
+    var names = [];
+    var all = CHAR_SKINS.concat(TILE_SKINS);
+    for (var i = 0; i < all.length; i++) {
+      if (now.indexOf(all[i].id) >= 0 && before.indexOf(all[i].id) < 0) names.push(all[i].name);
+    }
+    if (names.length) flash('解锁新装扮：' + names.join('、') + '（首页 → 装扮）');
+  }
+
   function openLevelSelect() {
     var grid = document.getElementById('ls-grid');
     var sub = document.getElementById('ls-sub');
@@ -2820,6 +3035,10 @@
     var base = location.href.split('#')[0];
     var fp = mapFingerprint(p);
     var sent = bumpCounter('sent', fp);            // 这张图在本机被发出的次数
+    try {                                        // 总分享次数（解锁皮肤用）
+      var _tot = (parseInt(localStorage.getItem('weida_share_total') || '0', 10) || 0) + 1;
+      localStorage.setItem('weida_share_total', String(_tot));
+    } catch (e) {}
     __lastShareFp = fp; __lastShareSent = sent;
     return base + '#/play/' + p.size + 'x' + p.size + '?map=' + b64enc(JSON.stringify(p));
   }
@@ -4042,6 +4261,12 @@
   var elWinShare = document.getElementById('win-share');
   if (elWinShare) elWinShare.addEventListener('click', copyCurrentToEditor);
 
+  var elInviteBtn = document.getElementById('invite-btn');
+  if (elInviteBtn) elInviteBtn.addEventListener('click', function () {
+    var m = document.getElementById('play-mode');
+    if (m) m.hidden = false;
+  });
+
   var elPlayDuo = document.getElementById('play-duo');
   if (elPlayDuo) elPlayDuo.addEventListener('click', function () {
     document.getElementById('play-mode').hidden = true;
@@ -4185,10 +4410,27 @@
       if (m) m.hidden = false;
     });
   }
+  var elHomeSkin = document.getElementById('home-skin');
+  if (elHomeSkin) elHomeSkin.addEventListener('click', openSkinModal);
+  var elSkinClose = document.getElementById('skin-close');
+  if (elSkinClose) elSkinClose.addEventListener('click', function () {
+    var m = document.getElementById('skin-modal');
+    if (m) m.hidden = true;
+  });
+
+  if (elHomePlay && typeof elHomePlay.addEventListener === 'function') {
+    elHomePlay.addEventListener('click', function () {
+      if (gameMode !== 'solo') setMode('solo');
+      enterLevels();
+      loadOfficial(0);
+      syncNextLevelBtn();
+      updateHud();
+    });
+  }
+
   if (elHomeLevels && typeof elHomeLevels.addEventListener === 'function') {
     elHomeLevels.addEventListener('click', function () {
-      var m = document.getElementById('play-mode');
-      if (m) m.hidden = false;
+      openLevelSelect();
     });
   }
 
@@ -4260,6 +4502,7 @@
     if (send) send.hidden = true;
     var url = buildShareUrl();
     if (elShareUrl) elShareUrl.value = url;
+    checkNewUnlocks();
     var line = document.getElementById('share-count-line');
     if (line) {
       line.textContent = __lastShareSent > 1
@@ -5832,6 +6075,7 @@
         var _saved = null;
         if (mapMode === 'official') _saved = saveLevelRecord(currentOfficial, _secs);
         flash(gameMode === 'solo' ? '通关成功！' : (p.name + ' 获胜！'));
+        checkNewUnlocks();
         showWinCard(p, _saved);
         updateHud();
         return;
@@ -5902,21 +6146,22 @@
 
 
   function drawGrid() {
+    var ts = curTileSkin();
     var g = ctx.createLinearGradient(0, 0, 0, MAP);
-    g.addColorStop(0, '#0d2018');
-    g.addColorStop(0.55, '#091711');
-    g.addColorStop(1, '#061009');
+    g.addColorStop(0, ts.bg[0]);
+    g.addColorStop(0.55, ts.bg[1]);
+    g.addColorStop(1, ts.bg[2]);
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, MAP, MAP);
 
     var glow = ctx.createRadialGradient(MAP * 0.5, -MAP * 0.15, 0, MAP * 0.5, -MAP * 0.15, MAP * 0.9);
-    glow.addColorStop(0, 'rgba(120,220,150,.16)');
+    glow.addColorStop(0, ts.glow);
     glow.addColorStop(1, 'rgba(91,108,255,0)');
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, MAP, MAP);
 
     ctx.lineWidth = 1;
-    ctx.strokeStyle = 'rgba(140,220,170,.085)';
+    ctx.strokeStyle = ts.grid;
     ctx.beginPath();
     for (var i = 0; i <= COLS; i++) {
       var p = i * CELL + 0.5;
@@ -5928,6 +6173,7 @@
 
 
   function drawTiles() {
+    var ts = curTileSkin();
     for (var r = 0; r < ROWS; r++) {
       for (var c = 0; c < COLS; c++) {
         if (!grid[r][c]) continue;
@@ -5936,8 +6182,8 @@
         var openBottom = !solidAt(c, r + 1);
 
         var body = ctx.createLinearGradient(x, y, x, y + CELL);
-        body.addColorStop(0, '#22402d');
-        body.addColorStop(1, '#152a1d');
+        body.addColorStop(0, ts.tile[0]);
+        body.addColorStop(1, ts.tile[1]);
         ctx.fillStyle = body;
         ctx.fillRect(x, y, CELL, CELL);
 
@@ -5947,7 +6193,7 @@
           top.addColorStop(1, 'rgba(150,240,170,0)');
           ctx.fillStyle = top;
           ctx.fillRect(x, y, CELL, 10);
-          ctx.fillStyle = '#57b46c';
+          ctx.fillStyle = ts.cap;
           ctx.fillRect(x, y, CELL, 2);
 
           // 草叶：由格子坐标决定，稳定不闪
@@ -5955,7 +6201,7 @@
           for (var gi = 0; gi < 4; gi++) {
             var gx0 = x + 8 + gi * 15 + (seed % 3) * 2;
             var gh = 5 + ((seed + gi * 3) % 4) * 2;
-            ctx.strokeStyle = gi % 2 ? 'rgba(120,226,150,.85)' : 'rgba(90,200,124,.75)';
+            ctx.strokeStyle = gi % 2 ? ts.bladeA : ts.bladeB;
             ctx.lineWidth = 1.6;
             ctx.beginPath();
             ctx.moveTo(gx0, y + 3);
@@ -5986,6 +6232,7 @@
 
 
   function drawBlocks() {
+    var ts = curTileSkin();
     for (var i = 0; i < blocks.length; i++) {
       var b = blocks[i];
       var r = blockRect(b);
@@ -5994,20 +6241,20 @@
       ctx.shadowColor = 'rgba(0,0,0,.55)';
       ctx.shadowBlur = 10;
       ctx.shadowOffsetY = 5;
-      ctx.fillStyle = '#1a1206';
+      ctx.fillStyle = ts.blockShadow;
       roundRect(r.x, r.y, r.w, r.h, 4);
       ctx.fill();
       ctx.restore();
 
       var g = ctx.createLinearGradient(r.x, r.y, r.x, r.y + r.h);
-      g.addColorStop(0, '#4b3a24');
-      g.addColorStop(0.5, '#3a2c1a');
-      g.addColorStop(1, '#291f11');
+      g.addColorStop(0, ts.block[0]);
+      g.addColorStop(0.5, ts.block[1]);
+      g.addColorStop(1, ts.block[2]);
       ctx.fillStyle = g;
       roundRect(r.x, r.y, r.w, r.h, 4);
       ctx.fill();
 
-      ctx.fillStyle = 'rgba(200,240,180,.30)';
+      ctx.fillStyle = ts.blockHi;
       ctx.fillRect(r.x + 3, r.y + 2, r.w - 6, 3);
 
       // 顶面有空间的方块：盖一层草皮 + 草叶（让草地主题在关卡里也成立）
@@ -6015,15 +6262,15 @@
       var aboveB = blockInCell(b.col, b.row - 1);
       if (!aboveT && !aboveB) {
         var capG = ctx.createLinearGradient(0, r.y - 1, 0, r.y + 6);
-        capG.addColorStop(0, '#7ee08f');
-        capG.addColorStop(1, '#3f9a5c');
+        capG.addColorStop(0, ts.capTop);
+        capG.addColorStop(1, ts.capBot);
         ctx.fillStyle = capG;
         ctx.fillRect(r.x + 1, r.y - 1, r.w - 2, 6);
         var sd = (b.col * 13 + b.row * 7) % 5;
         for (var bg = 0; bg < 4; bg++) {
           var bx0 = r.x + 8 + bg * (r.w - 16) / 3;
           var bh = 4 + ((sd + bg * 3) % 4) * 2;
-          ctx.strokeStyle = bg % 2 ? 'rgba(150,245,175,.9)' : 'rgba(110,220,140,.8)';
+          ctx.strokeStyle = bg % 2 ? ts.capBladeA : ts.capBladeB;
           ctx.lineWidth = 1.6;
           ctx.beginPath();
           ctx.moveTo(bx0, r.y + 3);
@@ -6032,12 +6279,12 @@
         }
       }
 
-      ctx.fillStyle = 'rgba(210,230,180,.10)';
+      ctx.fillStyle = ts.blockLeft;
       ctx.fillRect(r.x + 2, r.y + 5, 2, r.h - 9);
       ctx.fillStyle = 'rgba(0,0,0,.35)';
       ctx.fillRect(r.x + r.w - 3, r.y + 5, 2, r.h - 9);
 
-      ctx.strokeStyle = 'rgba(160,210,140,.34)';
+      ctx.strokeStyle = ts.blockRim;
       ctx.lineWidth = 1;
       roundRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1, 4);
       ctx.stroke();
@@ -6320,10 +6567,11 @@
     var an = p.anim || { phase: 0, land: 0, breathe: 0 };
     var isP1 = p.id === 0;
 
-    var main = isP1 ? '#4f7dff' : '#f0902f';
-    var main2 = isP1 ? '#2b4eb8' : '#b4611a';
-    var cloth = isP1 ? '#a8c4ff' : '#ffd9a8';
-    var boot = isP1 ? '#16307a' : '#7d3f0c';
+    var csk = curCharSkin();
+    var main = csk.main;
+    var main2 = csk.main2;
+    var cloth = csk.cloth;
+    var boot = csk.boot;
 
     var shadowR = p.onGround ? 13 : Math.max(6, 13 - Math.abs(p.vy) * 0.008);
     ctx.fillStyle = p.onGround ? 'rgba(0,0,0,.45)' : 'rgba(0,0,0,.22)';
@@ -6450,6 +6698,34 @@
     ctx.strokeStyle = 'rgba(255,255,255,.45)';
     ctx.lineWidth = 1.4;
     ctx.beginPath(); ctx.arc(0, headY, 9.2, Math.PI * 1.12, Math.PI * 1.72); ctx.stroke();
+
+    /* 皮肤配件：猫耳 / 墨镜 / 皇冠 / 腮红 */
+    if (csk.acc === 'cat') {
+      ctx.fillStyle = main;
+      ctx.beginPath(); ctx.moveTo(-9, headY - 8); ctx.lineTo(-4, headY - 17); ctx.lineTo(0, headY - 9); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(9, headY - 8); ctx.lineTo(4, headY - 17); ctx.lineTo(0, headY - 9); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(255,200,230,.9)';
+      ctx.beginPath(); ctx.moveTo(-7.5, headY - 9); ctx.lineTo(-4.5, headY - 14); ctx.lineTo(-2, headY - 9.5); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(7.5, headY - 9); ctx.lineTo(4.5, headY - 14); ctx.lineTo(2, headY - 9.5); ctx.closePath(); ctx.fill();
+    } else if (csk.acc === 'shades') {
+      ctx.fillStyle = 'rgba(10,16,26,.95)';
+      roundRect(-9.5, headY - 2.5, 19, 5, 2.5); ctx.fill();
+      ctx.fillStyle = 'rgba(150,240,255,.55)';
+      ctx.fillRect(-7, headY - 1.6, 5, 1.2);
+      ctx.fillRect(1.5, headY - 1.6, 4, 1.0);
+    } else if (csk.acc === 'crown') {
+      ctx.fillStyle = '#ffd166';
+      ctx.beginPath();
+      ctx.moveTo(-8, headY - 10); ctx.lineTo(-8, headY - 19); ctx.lineTo(-3.5, headY - 13);
+      ctx.lineTo(0, headY - 20); ctx.lineTo(3.5, headY - 13); ctx.lineTo(8, headY - 19);
+      ctx.lineTo(8, headY - 10); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.75)';
+      ctx.beginPath(); ctx.arc(0, headY - 13, 1.4, 0, Math.PI * 2); ctx.fill();
+    } else if (csk.acc === 'blush') {
+      ctx.fillStyle = 'rgba(255,140,180,.75)';
+      ctx.beginPath(); ctx.ellipse(-7, headY + 3.5, 3.2, 2.2, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(7, headY + 3.5, 3.2, 2.2, 0, 0, Math.PI * 2); ctx.fill();
+    }
 
     ctx.restore();
     ctx.restore();
@@ -7232,6 +7508,8 @@
 
   function updateHud() {
     syncLegendByMode();
+    var ib = document.getElementById('invite-block');
+    if (ib) ib.hidden = (gameMode === 'duo') || editorMode || shareMode;
     var p1 = players[0];
     var p2 = players[1];
 
