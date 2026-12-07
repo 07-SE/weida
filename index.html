@@ -1084,8 +1084,9 @@
     <div class="legend" id="hud-legend">
       <div class="row"><span>P1 移动</span><b><kbd>A</kbd><kbd>D</kbd></b></div>
       <div class="row"><span>P1 跳跃</span><b><kbd>W</kbd><kbd>空格</kbd></b></div>
-      <div class="row"><span>P2 移动</span><b><kbd>←</kbd><kbd>→</kbd></b></div>
-      <div class="row"><span>P2 跳跃</span><b><kbd>↑</kbd></b></div>
+      <div class="row row-p2"><span>P2 移动</span><b><kbd>←</kbd><kbd>→</kbd></b></div>
+      <div class="row row-p2"><span>P2 跳跃</span><b><kbd>↑</kbd></b></div>
+      <div class="row row-solo" hidden><span>二段跳</span><b>空中再按 <kbd>W</kbd></b></div>
       <div class="row key-edit"><span>编辑</span><b><kbd>E</kbd></b></div>
       <div class="row key-edit"><span>模板</span><b><kbd>T</kbd></b></div>
       <div class="row key-edit"><span>调试盒</span><b><kbd>B</kbd></b></div>
@@ -1147,7 +1148,7 @@
   <div class="home-inner">
     <h1 class="home-title">你过来呀</h1>
     <p class="home-tagline">做一张坑图，发给朋友，看他破防</p>
-    <p class="home-sub">双人同屏 · 一个键盘 · 不用注册 —— 一条链接就能玩到你朋友做的关卡</p>
+    <p class="home-sub">双人同屏 · 单人也能二段跳 · 不用注册 —— 一条链接就能玩到你朋友做的关卡</p>
     <div class="home-btns">
       <button type="button" class="btn-primary" id="home-edit"><b>编辑</b><span>30 秒做一张，生成分享链接</span></button>
       <button type="button" class="btn-secondary" id="home-levels"><b>关卡</b><span>5 张官方关卡，双人 / 单人</span></button>
@@ -1203,8 +1204,8 @@
       </button>
       <button type="button" class="opt follow" id="play-solo">
         <b>单人挑战</b>
-        <em>一个人跑完，更稳但少了互坑</em>
-        <span class="opt-tag"><i>更稳</i><i>无连坐</i></span>
+        <em>一个人跑完，空中还能再跳一次</em>
+        <span class="opt-tag"><i>二段跳</i><i>无连坐</i></span>
         <span class="opt-go">开始 ▸</span>
       </button>
     </div>
@@ -1259,6 +1260,7 @@
       </div>
     </div>
     <p class="modal-text">目标：两人配合到达终点。踩尖刺扣血，血量归零或掉出地图即挑战失败。</p>
+    <p class="modal-text"><b>单人也有自己的机制：</b>空中再按一次跳 = <b>二段跳</b>，用两次跳跃补上踩队友头的高度。</p>
     <p class="modal-text"><b>双人专属机制</b>（单人模式没有）：</p>
     <p class="modal-text">· <b>踩头跳</b>：站在队友头顶起跳，比单人跳得更高，能上去平时上不去的平台。</p>
     <p class="modal-text">· <b>连坐</b>：队友踩到尖刺，你也会掉 <b>半滴血</b>（0.5）；所以别让队友送。</p>
@@ -1880,6 +1882,8 @@
       jumpBuffer: 0,
       coyote: 0,
       stompCool: 0,
+      airJump: 0,              // 单人模式：空中还剩几次跳
+      doubleJumpFx: 0,         // 二段跳视觉反馈
       spawnProtect: 0,
       wins: 0,
       anim: { phase: 0, land: 0, breathe: Math.random() * 6.28 }
@@ -2069,7 +2073,7 @@
     updateSpawn();
     if (!editorMode) respawn();
     updateHud();
-    flash(next === 'solo' ? '单人模式' : '双人模式');
+    flash(next === 'solo' ? '单人模式：空中再按一次跳 = 二段跳' : '双人模式');
     return gameMode;
   }
 
@@ -2265,6 +2269,15 @@
   }
 
   var _lastHp = '';
+  /* 单人/双人：切换按键图例（单人隐藏 P2 两行，显示二段跳） */
+  function syncLegendByMode() {
+    var solo = gameMode === 'solo';
+    var p2rows = document.querySelectorAll('.row-p2');
+    for (var i = 0; i < p2rows.length; i++) p2rows[i].hidden = solo;
+    var soloRows = document.querySelectorAll('.row-solo');
+    for (var j = 0; j < soloRows.length; j++) soloRows[j].hidden = !solo;
+  }
+
   function syncHpBar() {
     if (!elHpBar || !elHpP1) return;
     var nowHp = heartStr(players[0].hp) + '|' + heartStr(players[1].hp);
@@ -2661,7 +2674,7 @@
   function keyHintFor() {
     return gameMode === 'duo'
       ? 'P1 A/D·W 跳 ｜ P2 ←/→·↑ 跳 ｜ R 重开'
-      : 'A/D 移动 · W/空格 跳 · R 重开';
+      : 'A/D 移动 · W/空格 跳（空中再按一次 = 二段跳） · R 重开';
   }
 
   var keyHintTimer = 0;
@@ -3254,7 +3267,7 @@
 
   /* 用与运行时相同的物理步进模拟一次移动，返回落点格
      弹簧按真实弹射逻辑继续模拟（反向弹射 + 减速 + 重力），弹回/弹空即本次移动失败 */
-  function simulateMove(sx, sy, dir, doJump) {
+  function simulateMove(sx, sy, dir, doJump, doubleJump) {
     var p = {
       x: sx, y: sy,
       vx: dir * MOVE_SPEED,
@@ -3264,6 +3277,7 @@
     };
     var solids = bfsSolids();     // 含移动平台行程条带
     var hops = 0;
+    var secondJumped = false;      // 单人二段跳是否已用
 
     for (var i = 0; i < 300; i++) {
       if (p.launchTimer > 0) {
@@ -3276,6 +3290,11 @@
       var hres = resolveHoriz(p, p.x + p.vx * (1 / 60), solids);
       p.x = hres.x;
 
+      // 单人二段跳：第一跳接近顶点时补一次起跳，让"单人能不能过"算得更准
+      if (doubleJump && !secondJumped && !p.onGround && p.vy > -80) {
+        secondJumped = true;
+        p.vy = -JUMP_V;
+      }
       var prevY = p.y;
       var dy = p.vy * (1 / 60) + 0.5 * GRAVITY * (1 / 60) * (1 / 60);
       var nextY = prevY + dy;
@@ -3361,7 +3380,7 @@
         var centerX = cur.col * CELL + (CELL - BODY_W) / 2;
         var launchXs = [edgeX, centerX];
         for (var li = 0; li < launchXs.length; li++) {
-          var landJump = simulateMove(launchXs[li], feetY, d, true);
+          var landJump = simulateMove(launchXs[li], feetY, d, true, true);
           if (landJump) tryPush(landJump.col, landJump.row, cur.dmg);
         }
 
@@ -3435,7 +3454,7 @@
         var centerX = cur.col * CELL + (CELL - BODY_W) / 2;
         var xs = [edgeX, centerX];
         for (var li = 0; li < xs.length; li++) {
-          var lj = simulateMove(xs[li], feetY, d, true);
+          var lj = simulateMove(xs[li], feetY, d, true, true);
           if (lj) {
             var k2 = lj.col + ',' + lj.row;
             if (best[k2] === undefined || best[k2] > cur.n + 1) {
@@ -5570,6 +5589,7 @@
     if (p.hitFlash > 0) p.hitFlash = Math.max(0, p.hitFlash - dt);
     if (p.stun > 0) p.stun = Math.max(0, p.stun - dt);
     if (p.stompCool > 0) p.stompCool = Math.max(0, p.stompCool - dt);
+    if (p.doubleJumpFx > 0) p.doubleJumpFx = Math.max(0, p.doubleJumpFx - dt);
     if (p.stepVisual > 0) p.stepVisual = Math.max(0, p.stepVisual - STEP_SMOOTH * dt);
 
     var an = p.anim;
@@ -5587,15 +5607,24 @@
       p.jumpBuffer = JUMP_BUFFER_TIME;      // 只保留最近一次跳跃输入
       inp.jump = false;
     }
-    if (p.jumpBuffer > 0 && p.stun <= 0 && (p.onGround || p.coyote > 0)) {
-      p.vy = -JUMP_V;
-      p.onGround = false;
-      p.riding = null;
-      p.jumpTrack.active = true;
-      p.jumpTrack.startY = p.y;
-      p.jumpTrack.apex = 0;
-      p.jumpBuffer = 0;                     // 触发后清空缓存，避免连跳失控
-      p.coyote = 0;                         // 起跳即清零，杜绝二段跳
+    if (p.jumpBuffer > 0 && p.stun <= 0) {
+      var isGroundJump = (p.onGround || p.coyote > 0);
+      // 单人模式：空中还能再跳一次（二段跳），用来替代双人模式的踩头借力
+      var isAirJump = (gameMode === 'solo' && !isGroundJump && (p.airJump || 0) < 1);
+      if (isGroundJump || isAirJump) {
+        if (isAirJump) {
+          p.airJump = (p.airJump || 0) + 1;
+          p.doubleJumpFx = 0.26;
+        }
+        p.vy = -JUMP_V;
+        p.onGround = false;
+        p.riding = null;
+        p.jumpTrack.active = true;
+        p.jumpTrack.startY = p.y;
+        p.jumpTrack.apex = 0;
+        p.jumpBuffer = 0;                   // 触发后清空缓存，避免连跳失控
+        p.coyote = 0;                       // 起跳即清零
+      }
     }
 
     // 移动平台载人（平台在 updatePlatforms 里已经移动过）
@@ -5651,6 +5680,7 @@
     if (p.onGround) {
       if (!wasGrounded) p.justLanded = true;
       p.stepUsed = false;
+      p.airJump = 0;                          // 落地回满：单人二段跳只能在空中用一次
       p.coyote = COYOTE_TIME;                 // 站在地面上：刷新土狼时间
     } else {
       p.coyote = Math.max(0, p.coyote - dt);  // 离地后 100ms 内仍可起跳
@@ -5687,14 +5717,12 @@
     if (upper.y >= lower.y + BODY_H - 4) return false;
 
     if (upper.vy > 120 && upper.stompCool <= 0) {
-      // 踩头：上方借力弹起，下方被踩晕
+      // 踩头：上方借力弹起；下方不再眩晕、不再被压沉（2026-12 调整）
       upper.vy = -STOMP_BOUNCE;
       upper.onGround = false;
       upper.riding = null;
       upper.jumpTrack.active = false;
       upper.stompCool = 0.3;
-      lower.stun = 0.35;
-      lower.vy = Math.max(lower.vy, 120);
       flash('踩头！' + upper.name + ' 借力弹起');
       return true;
     }
@@ -6302,6 +6330,19 @@
     ctx.beginPath();
     ctx.ellipse(cx, feet + 1, shadowR, shadowR * 0.34, 0, 0, Math.PI * 2);
     ctx.fill();
+
+    // 二段跳：脚下扩散一圈光，给玩家"我又跳了一次"的确认
+    if (p.doubleJumpFx > 0) {
+      var dk = p.doubleJumpFx / 0.26;
+      ctx.save();
+      ctx.globalAlpha = dk * 0.85;
+      ctx.strokeStyle = '#8ff0b3';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.ellipse(cx, feet, 12 + (1 - dk) * 26, 4 + (1 - dk) * 10, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     var run = Math.sin(an.phase);
     var run2 = Math.sin(an.phase + Math.PI);
@@ -7190,6 +7231,7 @@
   }
 
   function updateHud() {
+    syncLegendByMode();
     var p1 = players[0];
     var p2 = players[1];
 
