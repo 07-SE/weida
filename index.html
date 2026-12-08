@@ -697,6 +697,17 @@
   }
   .seg button.on:hover{ filter:brightness(1.08); }
 
+  .climb-card{
+    padding:10px 12px; border-radius:11px; margin-bottom:8px;
+    background:linear-gradient(180deg, rgba(255,176,63,.14), rgba(255,255,255,.02));
+    border:1px solid rgba(255,176,63,.34);
+  }
+  .climb-top{ display:flex; justify-content:space-between; align-items:baseline; margin-bottom:6px; }
+  .climb-top b{ font-size:14px; color:#ffd166; letter-spacing:.06em; }
+  .climb-top span{ font:700 12px ui-monospace,Consolas,monospace; color:#ffe9b0; }
+  .climb-row{ display:flex; justify-content:space-between; font-size:11.5px; color:var(--text-mid); padding:2px 0; }
+  .climb-row b{ color:var(--text-hi); font-variant-numeric:tabular-nums; }
+
   .invite-btn{
     width:100%; height:34px; border-radius:10px; cursor:pointer; font:inherit;
     font-size:12px; font-weight:700; color:#bcd0ff;
@@ -1156,6 +1167,15 @@
       <div class="row"><span>复位</span><b><kbd>Q</kbd><kbd>0</kbd><kbd>R</kbd></b></div>
     </div>
 
+    <div class="seg-block" id="climb-block" hidden>
+      <div class="climb-card">
+        <div class="climb-top"><b>冲天</b><span id="climb-left">60s</span></div>
+        <div class="climb-row"><span>本局最高</span><b id="climb-now">0 层</b></div>
+        <div class="climb-row"><span>个人最佳</span><b id="climb-best">0 层</b></div>
+      </div>
+      <button type="button" class="invite-btn" id="climb-retry">换一张图重来（R）</button>
+    </div>
+
     <div class="seg-block" id="combo-block" hidden>
       <button type="button" class="invite-btn" id="combo-btn">连坐：开 ▸</button>
     </div>
@@ -1225,7 +1245,8 @@
     <p class="home-tagline">做一张坑图，发给朋友，看他破防</p>
     <p class="home-sub">双人同屏 · 单人也能二段跳 · 不用注册 —— 一条链接就能玩到你朋友做的关卡</p>
     <div class="home-btns">
-      <button type="button" class="btn-primary" id="home-play"><b>开始游戏</b><span>一个人就能玩 · 空中二段跳</span></button>
+      <button type="button" class="btn-primary" id="home-climb"><b>冲天 🔥</b><span>60 秒，看谁爬得高</span></button>
+      <button type="button" class="btn-secondary" id="home-play"><b>关卡模式</b><span>一个人就能玩 · 二段跳</span></button>
       <button type="button" class="btn-secondary" id="home-levels"><b>关卡</b><span>5 张官方关卡</span></button>
       <button type="button" class="btn-secondary" id="home-edit"><b>编辑</b><span>30 秒做一张，发链接</span></button>
     </div>
@@ -1418,7 +1439,10 @@
   var CELL = 64;
   var COLS = 10;
   var ROWS = 10;
-  var MAP = CELL * COLS;
+  var MAP = CELL * COLS;              // 地图宽（逻辑像素）
+  var MAP_H = CELL * ROWS;            // 地图高（支持竖向长条）
+  var VIEW_H = 0;                     // 视口高：0 = 全图；攀爬模式 = 固定行数 × CELL
+  function viewH() { return VIEW_H || MAP_H; }
   var STEP = 1 / 60;
   var MAX_STEPS_PER_FRAME = 8;
 
@@ -2074,6 +2098,17 @@
 
   var gameMode = 'solo';            // 'solo' | 'duo'（默认单人：先留住散客，双人作为邀请）
   var comboOn = lsGet('weida_combo_on') !== '0';   // 连坐：默认开，玩家可自行关闭
+
+  /* ---------- 冲天（向上攀爬竞速） ---------- */
+  var CLIMB_ROWS = 24;              // 地图高度（格）
+  var CLIMB_TIME = 60;              // 一局 60 秒
+  var CLIMB_VIEW = 12;              // 可视高度（格）
+  var climbMode = false;
+  var climbLeft = 0;                // 剩余时间（秒）
+  var climbTop = [0, 0];            // 每人爬到的最高层（越大越高）
+  var climbDone = false;
+  var climbBest = parseInt(lsGet('weida_climb_best') || '0', 10) || 0;
+  var climbPending = false;         // 点了冲天、正在选人数
   var mapMode = 'semi';             // 地图模式：'blank' 空白 / 'semi' 半官图 / 'official' 官图
   /* 手机端判定：只在启动时判断一次；手机只兼容 6×6 */
   var MOBILE = (function () {
@@ -2714,7 +2749,7 @@
     var btn = document.getElementById('next-level');
     var blk = document.getElementById('next-level-block');
     if (!btn) return;
-    var show = (mapMode === 'official') && !editorMode && !shareMode;
+    var show = (mapMode === 'official') && !editorMode && !shareMode && !climbMode;
     if (blk) blk.hidden = !show;
     btn.hidden = !show;
     if (!show) return;
@@ -2725,7 +2760,7 @@
     // 右栏顶部关卡信息
     var lh = document.getElementById('level-hud');
     if (lh) {
-      var lhShow = (mapMode === 'official') && !editorMode;
+      var lhShow = (mapMode === 'official') && !editorMode && !climbMode;
       lh.hidden = !lhShow;
       if (lhShow) {
         var list = officialList(COLS);
@@ -2763,6 +2798,7 @@
   }
 
   function goHome() {
+    if (climbMode) { exitClimb(); }
     if (shareMode) {
       shareMode = false;
       shareMeta = null;
@@ -3233,7 +3269,7 @@
     ROWS = size;
     MAP = CELL * COLS;
     canvas.width = MAP;
-    canvas.height = MAP;
+    canvas.height = MAP_H;
     layout();
   }
 
@@ -3261,7 +3297,7 @@
     ROWS = size;
     MAP = CELL * COLS;
     canvas.width = MAP;
-    canvas.height = MAP;
+    canvas.height = MAP_H;
     layout();
 
     currentTemplate = -1;
@@ -3313,7 +3349,7 @@
       ROWS = def.size;
       MAP = CELL * COLS;
       canvas.width = MAP;
-      canvas.height = MAP;
+      canvas.height = MAP_H;
       layout();
     }
     applyLevelDef(def, silent, '官图 ' + (currentOfficial + 1) + '/' + list.length + ' · ' + def.name);
@@ -3330,7 +3366,7 @@
       ROWS = t.size;
       MAP = CELL * COLS;
       canvas.width = MAP;
-      canvas.height = MAP;
+      canvas.height = MAP_H;
       layout();
     }
 
@@ -3575,7 +3611,7 @@
         }
         return cell;
       }
-      if (p.y > MAP + 200) return null;
+      if (p.y > MAP_H + 200) return null;
     }
     return null;
   }
@@ -4034,6 +4070,7 @@
     if (k === 'r') {
       e.preventDefault();
       if (editorMode) return;            // 编辑器内忽略 R
+      if (climbMode) { enterClimb(); return; }   // 冲天：换一张新图重开
       restartRound();                    // 整局重开：两人回出生点 + 机关复位
       return;
     }
@@ -4292,6 +4329,9 @@
   var elWinShare = document.getElementById('win-share');
   if (elWinShare) elWinShare.addEventListener('click', copyCurrentToEditor);
 
+  var elClimbRetry = document.getElementById('climb-retry');
+  if (elClimbRetry) elClimbRetry.addEventListener('click', function () { enterClimb(); });
+
   var elComboBtn = document.getElementById('combo-btn');
   function syncComboBtn() {
     if (elComboBtn) elComboBtn.textContent = comboOn ? '连坐：开 ▸' : '连坐：关 ▸';
@@ -4315,6 +4355,8 @@
   var elInviteBtn = document.getElementById('invite-btn');
   if (elInviteBtn) elInviteBtn.addEventListener('click', function () {
     var m = document.getElementById('play-mode');
+    var t = m && m.querySelector('.modal-title');
+    if (t) t.textContent = '叫上朋友一起？';
     if (m) m.hidden = false;
   });
 
@@ -4322,12 +4364,14 @@
   if (elPlayDuo) elPlayDuo.addEventListener('click', function () {
     document.getElementById('play-mode').hidden = true;
     setMode('duo');
+    if (climbPending) { climbPending = false; enterClimb(); return; }
     openLevelSelect();
   });
   var elPlaySolo = document.getElementById('play-solo');
   if (elPlaySolo) elPlaySolo.addEventListener('click', function () {
     document.getElementById('play-mode').hidden = true;
     setMode('solo');
+    if (climbPending) { climbPending = false; enterClimb(); return; }
     openLevelSelect();
   });
   var elEditDirect = document.getElementById('edit-direct');
@@ -4468,6 +4512,17 @@
     var m = document.getElementById('skin-modal');
     if (m) m.hidden = true;
   });
+
+  var elHomeClimb = document.getElementById('home-climb');
+  if (elHomeClimb && typeof elHomeClimb.addEventListener === 'function') {
+    elHomeClimb.addEventListener('click', function () {
+      climbPending = true;
+      var m = document.getElementById('play-mode');
+      var t = m && m.querySelector('.modal-title');
+      if (t) t.textContent = '冲天：一个人爬还是叫朋友一起？';
+      if (m) m.hidden = false;
+    });
+  }
 
   if (elHomePlay && typeof elHomePlay.addEventListener === 'function') {
     elHomePlay.addEventListener('click', function () {
@@ -5461,19 +5516,30 @@
 
     var availW = vw - pad * 2 - (showHud ? hudW + gap : 0);
     var availH = vh - pad * 2 - (showHud ? barH : 34);
-    var s = Math.min(availW / MAP, availH / MAP);
+    var vhLogic = viewH();
+    var s = Math.min(availW / MAP, availH / vhLogic);
     // 允许放大填满屏幕：小屏自动缩小，大屏放大到刚好占满（上限 1.75 倍防止超大屏失真）
     scale = Math.max(0.2, Math.min(1.75, s));
 
-    var size = Math.round(MAP * scale);
-    stage.style.width = size + 'px';
-    stage.style.height = size + 'px';
+    stage.style.width = Math.round(MAP * scale) + 'px';
+    stage.style.height = Math.round(vhLogic * scale) + 'px';
     app.style.padding = pad + 'px';
 
     applyRenderScale();                // 显示尺寸变了，内部分辨率跟着走，放大不发糊
 
-    badge.textContent = COLS + '×' + ROWS + ' · ' + scale.toFixed(2) + '×';
-    elScale.textContent = scale.toFixed(2) + '×';
+    syncBadge();
+  }
+
+  function syncBadge() {
+    if (!badge) return;
+    if (climbMode) {
+      var t = Math.max(0, Math.ceil(climbLeft));
+      var lv = gameMode === 'solo' ? climbTop[0] : Math.max(climbTop[0], climbTop[1]);
+      badge.textContent = '⏱ ' + t + 's · ' + lv + ' 层' + (climbBest ? ' / 最佳 ' + climbBest : '');
+    } else {
+      badge.textContent = COLS + '×' + ROWS + ' · ' + scale.toFixed(2) + '×';
+    }
+    if (elScale) elScale.textContent = scale.toFixed(2) + '×';
   }
 
   /* 高清渲染：画布内部分辨率 = 逻辑尺寸 × 显示缩放 × 设备像素比
@@ -5483,10 +5549,11 @@
     var dpr = Math.min(2, window.devicePixelRatio || 1);
     var rs = Math.max(1, scale * dpr);
     renderScale = rs;
-    var want = Math.round(MAP * rs);
-    if (canvas.width !== want) {
-      canvas.width = want;
-      canvas.height = want;
+    var wantW = Math.round(MAP * rs);
+    var wantH = Math.round(viewH() * rs);
+    if (canvas.width !== wantW || canvas.height !== wantH) {
+      canvas.width = wantW;
+      canvas.height = wantH;
     }
     ctx.setTransform(rs, 0, 0, rs, 0, 0);
   }
@@ -5495,30 +5562,43 @@
   var cam = { x: 0, y: 0, zoom: 1 };
   var camOn = true;                  // 右栏可切换：跟随 / 全景
 
-  function camClamp(v, view) {
-    if (view >= MAP) return (MAP - view) / 2;
-    return Math.max(0, Math.min(MAP - view, v));
+  function camClamp(v, view, total) {
+    var T = total || MAP;
+    if (view >= T) return (T - view) / 2;
+    return Math.max(0, Math.min(T - view, v));
   }
 
   function updateCamera(dt) {
+    if (climbMode) {
+      // 冲天：横向锁死，纵向跟着爬得最低的那个人
+      var n2 = gameMode === 'solo' ? 1 : players.length;
+      var minPy = players[0].y;
+      for (var ci2 = 1; ci2 < n2; ci2++) minPy = Math.min(minPy, players[ci2].y);
+      var vhC = viewH();
+      var tyC = camClamp(minPy + BODY_H / 2 - vhC * 0.62, vhC, MAP_H);
+      cam.zoom += (1 - cam.zoom) * Math.min(1, dt * 8);
+      cam.x += (0 - cam.x) * Math.min(1, dt * 8);
+      cam.y += (tyC - cam.y) * Math.min(1, dt * 8);
+      return;
+    }
     var useCam = camOn && !editorMode && !shareMode && !!startCell && winner === null;
     var tz = 1, tx = 0, ty = 0;
     if (useCam) {
       if (gameMode === 'solo') {
         var p = players[0];
         tz = 1.26;
-        var vw = MAP / tz, vh = MAP / tz;
-        tx = camClamp(p.x + BODY_W / 2 - vw / 2, vw);
-        ty = camClamp(p.y + BODY_H / 2 - 28 - vh / 2, vh);
+        var vw = MAP / tz, vh = viewH() / tz;
+        tx = camClamp(p.x + BODY_W / 2 - vw / 2, vw, MAP);
+        ty = camClamp(p.y + BODY_H / 2 - 28 - vh / 2, vh, MAP_H);
       } else {
         var a = players[0], b = players[1];
         var minX = Math.min(a.x, b.x), maxX = Math.max(a.x, b.x) + BODY_W;
         var minY = Math.min(a.y, b.y), maxY = Math.max(a.y, b.y) + BODY_H;
         var needW = (maxX - minX) + 200, needH = (maxY - minY) + 170;
-        tz = Math.max(1, Math.min(1.26, MAP / needW, MAP / needH));
-        var vw2 = MAP / tz, vh2 = MAP / tz;
-        tx = camClamp((minX + maxX) / 2 - vw2 / 2, vw2);
-        ty = camClamp((minY + maxY) / 2 - vh2 / 2, vh2);
+        tz = Math.max(1, Math.min(1.26, MAP / needW, viewH() / needH));
+        var vw2 = MAP / tz, vh2 = viewH() / tz;
+        tx = camClamp((minX + maxX) / 2 - vw2 / 2, vw2, MAP);
+        ty = camClamp((minY + maxY) / 2 - vh2 / 2, vh2, MAP_H);
       }
     }
     var k = Math.min(1, dt * (useCam ? 9 : 7));
@@ -5857,8 +5937,103 @@
     pl.jumpTrack.apex = 0;
   }
 
+  /* ---------- 冲天：生成一张向上攀爬的随机地图 ---------- */
+  function buildClimbMap() {
+    COLS = 10; ROWS = CLIMB_ROWS;
+    MAP = CELL * COLS; MAP_H = CELL * ROWS;
+    VIEW_H = CELL * CLIMB_VIEW;
+    canvas.width = MAP; canvas.height = MAP_H;
+
+    grid = [];
+    for (var r = 0; r < ROWS; r++) { grid.push(new Array(COLS).fill(false)); }
+    for (var c0 = 0; c0 < COLS; c0++) grid[ROWS - 1][c0] = true;   // 底部地面
+
+    blocks = []; traps = [];
+    var lastCol = 4;
+    for (var row = ROWS - 3; row >= 2; row -= (Math.random() < 0.32 ? 2 : 1)) {
+      // 横向错开，保证横移距离 ≤ 3 格
+      var step = [-3, -2, -1, 1, 2, 3][Math.floor(Math.random() * 6)];
+      var col = Math.max(0, Math.min(COLS - 2, lastCol + step));
+      lastCol = col;
+      var wide = Math.random() < 0.45 ? 2 : 1;
+      for (var k = 0; k < wide && col + k < COLS; k++) {
+        blocks.push({ col: col + k, row: row, size: 'flat' });
+      }
+      // 机关：弹簧 / 尖刺
+      var roll = Math.random();
+      if (roll < 0.18) traps.push({ type: 'spring', col: col, row: row - 1, mount: 'top', dist: 2, cool: 0 });
+      else if (roll < 0.34) traps.push({ type: 'spike', col: Math.min(COLS - 1, col + wide), row: row - 1, mount: 'top', cool: 0 });
+    }
+    for (var ti = 0; ti < traps.length; ti++) layoutTrap(traps[ti]);
+    buildPlatforms();
+    rebuildSolids();
+
+    // 起点：底部中间；终点：最顶上（象征性的"顶"）
+    startCell = { col: 4, row: ROWS - 2 };
+    goalCell = { col: 4, row: 1 };
+    climbDone = false;
+    climbLeft = CLIMB_TIME;
+    climbTop = [0, 0];
+    updateSpawn();                 // 关键：按新的起点格重算出生坐标
+    respawn();
+    layout();
+  }
+
+  function enterClimb() {
+    if (elHome) elHome.hidden = true;
+    if (elBackBtn) elBackBtn.hidden = false;
+    climbMode = true;
+    mapMode = 'official';              // 走"只读游玩"分支
+    editorMode = false;
+    buildClimbMap();
+    syncSegButtons();
+    updateHud();
+    flash('冲天：60 秒，看谁爬得高');
+  }
+
+  function finishClimb() {
+    if (climbDone) return;
+    climbDone = true;
+    var solo = gameMode === 'solo';
+    var mine = climbTop[0];
+    var better = solo ? mine : Math.max(climbTop[0], climbTop[1]);
+    if (better > climbBest) {
+      climbBest = better;
+      lsSet('weida_climb_best', String(better));
+      flash('新纪录：' + better + ' 层！按 R 再来一次');
+    } else {
+      flash('时间到：' + (solo ? mine + ' 层' : 'P1 ' + climbTop[0] + ' 层 · P2 ' + climbTop[1] + ' 层') + '，按 R 再来一次');
+    }
+    if (!solo) {
+      var t = '平局';
+      if (climbTop[0] > climbTop[1]) t = 'P1 更高';
+      else if (climbTop[1] > climbTop[0]) t = 'P2 更高';
+      flash('时间到：P1 ' + climbTop[0] + ' 层 · P2 ' + climbTop[1] + ' 层（' + t + '）');
+    }
+    updateHud();
+  }
+
+  function exitClimb() {
+    climbMode = false;
+    VIEW_H = 0;
+    COLS = 10; ROWS = 10;
+    MAP = CELL * COLS; MAP_H = CELL * ROWS;
+    canvas.width = MAP; canvas.height = MAP_H;
+    layout();
+  }
+
   /* ---------- 更新 ---------- */
   function update(dt) {
+    if (climbMode && !climbDone) {
+      climbLeft = Math.max(0, climbLeft - dt);
+      var n = gameMode === 'solo' ? 1 : players.length;
+      for (var ci = 0; ci < n; ci++) {
+        var cp = players[ci];
+        var lvl = ROWS - 1 - Math.floor((cp.y + BODY_H) / CELL);
+        if (lvl > climbTop[ci]) climbTop[ci] = Math.max(0, Math.min(ROWS - 2, lvl));
+      }
+      if (climbLeft <= 0) finishClimb();
+    }
     if (flashTimer > 0) {
       flashTimer -= dt;
       if (flashTimer <= 0) elFlash.classList.remove('on');
@@ -6047,7 +6222,7 @@
 
     checkTraps(p);
 
-    if (p.y > MAP + 64) {
+    if (p.y > MAP_H + 64) {
       respawnPlayer(p);
       flash(p.name + ' 掉出地图，已回到出生点');
     }
@@ -6255,26 +6430,29 @@
 
   function drawGrid() {
     var ts = curTileSkin();
-    var g = ctx.createLinearGradient(0, 0, 0, MAP);
+    var g = ctx.createLinearGradient(0, 0, 0, MAP_H);
     g.addColorStop(0, ts.bg[0]);
     g.addColorStop(0.55, ts.bg[1]);
     g.addColorStop(1, ts.bg[2]);
     ctx.fillStyle = g;
-    ctx.fillRect(0, 0, MAP, MAP);
+    ctx.fillRect(0, 0, MAP, MAP_H);
 
     var glow = ctx.createRadialGradient(MAP * 0.5, -MAP * 0.15, 0, MAP * 0.5, -MAP * 0.15, MAP * 0.9);
     glow.addColorStop(0, ts.glow);
     glow.addColorStop(1, 'rgba(91,108,255,0)');
     ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, MAP, MAP);
+    ctx.fillRect(0, 0, MAP, MAP_H);
 
     ctx.lineWidth = 1;
     ctx.strokeStyle = ts.grid;
     ctx.beginPath();
     for (var i = 0; i <= COLS; i++) {
       var p = i * CELL + 0.5;
-      ctx.moveTo(p, 0); ctx.lineTo(p, MAP);
-      ctx.moveTo(0, p); ctx.lineTo(MAP, p);
+      ctx.moveTo(p, 0); ctx.lineTo(p, MAP_H);
+    }
+    for (var j = 0; j <= ROWS; j++) {
+      var q = j * CELL + 0.5;
+      ctx.moveTo(0, q); ctx.lineTo(MAP, q);
     }
     ctx.stroke();
   }
@@ -6335,7 +6513,7 @@
 
     ctx.lineWidth = 2;
     ctx.strokeStyle = 'rgba(140,190,255,.22)';
-    ctx.strokeRect(1, 1, MAP - 2, MAP - 2);
+    ctx.strokeRect(1, 1, MAP - 2, MAP_H - 2);
   }
 
 
@@ -6557,11 +6735,12 @@
   }
 
   function drawVignette() {
-    var v = ctx.createRadialGradient(MAP / 2, MAP / 2, MAP * 0.32, MAP / 2, MAP / 2, MAP * 0.78);
+    var vc = Math.max(MAP, MAP_H);
+    var v = ctx.createRadialGradient(MAP / 2, MAP_H / 2, vc * 0.32, MAP / 2, MAP_H / 2, vc * 0.78);
     v.addColorStop(0, "rgba(0,0,0,0)");
     v.addColorStop(1, "rgba(0,0,0,.55)");
     ctx.fillStyle = v;
-    ctx.fillRect(0, 0, MAP, MAP);
+    ctx.fillRect(0, 0, MAP, MAP_H);
   }
 
 
@@ -6892,7 +7071,7 @@
     if (!winner) return;
     ctx.save();
     ctx.fillStyle = 'rgba(6,10,16,.55)';
-    ctx.fillRect(0, 0, MAP, MAP);
+    ctx.fillRect(0, 0, MAP, MAP_H);
     ctx.restore();
   }
 
@@ -7618,12 +7797,23 @@
 
   function updateHud() {
     syncLegendByMode();
+    syncBadge();
     var ib = document.getElementById('invite-block');
     if (ib) ib.hidden = (gameMode === 'duo') || editorMode || shareMode;
     var cb = document.getElementById('cam-block');
     if (cb) cb.hidden = editorMode || shareMode;
     var xb = document.getElementById('combo-block');
     if (xb) xb.hidden = (gameMode !== 'duo') || editorMode || shareMode;
+    var kb = document.getElementById('climb-block');
+    if (kb) kb.hidden = !climbMode;
+    if (climbMode) {
+      var clf = document.getElementById('climb-left');
+      if (clf) clf.textContent = Math.max(0, Math.ceil(climbLeft)) + 's';
+      var cn = document.getElementById('climb-now');
+      if (cn) cn.textContent = (gameMode === 'solo' ? climbTop[0] : Math.max(climbTop[0], climbTop[1])) + ' 层';
+      var cbf = document.getElementById('climb-best');
+      if (cbf) cbf.textContent = climbBest + ' 层';
+    }
     var p1 = players[0];
     var p2 = players[1];
 
