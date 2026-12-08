@@ -5402,22 +5402,39 @@
     var pad = vw < 520 ? 10 : 24;
     var hudW = 208;
     var gap = 16;
+    var barH = 64;                     // 画布上方：返回按钮(30) + 血条(22) + 间距
     var showHud = vw >= 760;
 
     hud.style.display = showHud ? 'flex' : 'none';
 
     var availW = vw - pad * 2 - (showHud ? hudW + gap : 0);
-    var availH = vh - pad * 2;
-    var s = Math.min(1, availW / MAP, availH / MAP);
-    scale = Math.max(0.2, s);
+    var availH = vh - pad * 2 - (showHud ? barH : 34);
+    var s = Math.min(availW / MAP, availH / MAP);
+    // 允许放大填满屏幕：小屏自动缩小，大屏放大到刚好占满（上限 1.75 倍防止超大屏失真）
+    scale = Math.max(0.2, Math.min(1.75, s));
 
     var size = Math.round(MAP * scale);
     stage.style.width = size + 'px';
     stage.style.height = size + 'px';
     app.style.padding = pad + 'px';
 
+    applyRenderScale();                // 显示尺寸变了，内部分辨率跟着走，放大不发糊
+
     badge.textContent = COLS + '×' + ROWS + ' · ' + scale.toFixed(2) + '×';
     elScale.textContent = scale.toFixed(2) + '×';
+  }
+
+  /* 高清渲染：画布内部分辨率 = 逻辑尺寸 × 显示缩放 × 设备像素比
+     逻辑坐标始终是 MAP（640），所有绘制代码不用改 */
+  function applyRenderScale() {
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    var rs = Math.max(1, scale * dpr);
+    var want = Math.round(MAP * rs);
+    if (canvas.width !== want) {
+      canvas.width = want;
+      canvas.height = want;
+    }
+    ctx.setTransform(rs, 0, 0, rs, 0, 0);
   }
 
   /* ---------- 碰撞（先预判、再落位） ---------- */
