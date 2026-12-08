@@ -32,7 +32,13 @@
     margin:0;
     overflow:hidden;
     color:var(--ink);
-    background:radial-gradient(1200px 700px at 50% -10%, #16202c 0%, #0b0f15 62%, #070a0e 100%);
+    background:
+      radial-gradient(88% 52% at 50% -10%, rgba(87,211,140,.20) 0%, transparent 60%),
+      radial-gradient(64% 56% at 50% 46%, rgba(24,58,42,.60) 0%, transparent 74%),
+      radial-gradient(120% 86% at 50% 50%, transparent 38%, rgba(2,6,4,.62) 100%),
+      repeating-linear-gradient(0deg, rgba(150,230,180,.052) 0 1px, transparent 1px 64px),
+      repeating-linear-gradient(90deg, rgba(150,230,180,.052) 0 1px, transparent 1px 64px),
+      radial-gradient(1500px 950px at 50% -4%, #102a1f 0%, #08170f 58%, #040b07 100%);
     font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",system-ui,sans-serif;
     -webkit-font-smoothing:antialiased;
     -webkit-tap-highlight-color:transparent;
@@ -48,9 +54,25 @@
     justify-content:center;
     gap:16px;
     padding:24px;
+    position:relative;
   }
+  #app::before, #app::after{
+    content:""; position:absolute; top:0; bottom:0; width:min(22vw, 300px);
+    pointer-events:none; opacity:.55;
+  }
+  #app::before{ left:0;  background:radial-gradient(120% 60% at 0% 50%, rgba(87,211,140,.16), transparent 72%); }
+  #app::after{  right:0; background:radial-gradient(120% 60% at 100% 50%, rgba(120,180,255,.10), transparent 72%); }
 
-  #stage{ width:100%; height:auto; aspect-ratio:1 / 1; }
+  #stage{
+    width:100%; height:auto; aspect-ratio:1 / 1;
+    border-radius:6px;
+    box-shadow:
+      0 0 0 1px rgba(150,235,190,.26),
+      0 26px 80px -26px rgba(0,0,0,.98),
+      0 0 60px -6px rgba(87,211,140,.18),
+      0 0 140px -30px rgba(87,211,140,.30);
+  }
+  #game{ border-radius:6px; }
     #game{ touch-action:none; }
     .hud{ width:100%; max-height:none; order:2; }
     #mobile-bar{
@@ -1134,6 +1156,10 @@
       <div class="row"><span>复位</span><b><kbd>Q</kbd><kbd>0</kbd><kbd>R</kbd></b></div>
     </div>
 
+    <div class="seg-block" id="combo-block" hidden>
+      <button type="button" class="invite-btn" id="combo-btn">连坐：开 ▸</button>
+    </div>
+
     <div class="seg-block" id="cam-block">
       <button type="button" class="invite-btn" id="cam-btn">镜头：跟随 ▸</button>
     </div>
@@ -2047,6 +2073,7 @@
   /* 首帧结束后记录一次解锁快照，避免开局误报"解锁" */
 
   var gameMode = 'solo';            // 'solo' | 'duo'（默认单人：先留住散客，双人作为邀请）
+  var comboOn = lsGet('weida_combo_on') !== '0';   // 连坐：默认开，玩家可自行关闭
   var mapMode = 'semi';             // 地图模式：'blank' 空白 / 'semi' 半官图 / 'official' 官图
   /* 手机端判定：只在启动时判断一次；手机只兼容 6×6 */
   var MOBILE = (function () {
@@ -4265,6 +4292,19 @@
   var elWinShare = document.getElementById('win-share');
   if (elWinShare) elWinShare.addEventListener('click', copyCurrentToEditor);
 
+  var elComboBtn = document.getElementById('combo-btn');
+  function syncComboBtn() {
+    if (elComboBtn) elComboBtn.textContent = comboOn ? '连坐：开 ▸' : '连坐：关 ▸';
+  }
+  if (elComboBtn) elComboBtn.addEventListener('click', function () {
+    comboOn = !comboOn;
+    lsSet('weida_combo_on', comboOn ? '1' : '0');
+    if (!comboOn) comboQueue.length = 0;       // 关掉时清掉排队的连坐
+    syncComboBtn();
+    flash(comboOn ? '连坐已开：队友踩刺你会掉半滴血' : '连坐已关：队友踩刺你不再掉血');
+  });
+  syncComboBtn();
+
   var elCamBtn = document.getElementById('cam-btn');
   if (elCamBtn) elCamBtn.addEventListener('click', function () {
     camOn = !camOn;
@@ -6086,6 +6126,7 @@
   /* ---------- 连坐：0.5s 延迟 → 0.6s 红圈预警 → 50% 伤害 ---------- */
   function scheduleCombo(cause, amount) {
     if (gameMode !== 'duo') return;            // 单人模式没有连坐
+    if (!comboOn) return;                      // 玩家自行关闭了连坐
     var victim = players[cause.id === 0 ? 1 : 0];
     if (!victim) return;
     comboQueue.push({
@@ -7581,6 +7622,8 @@
     if (ib) ib.hidden = (gameMode === 'duo') || editorMode || shareMode;
     var cb = document.getElementById('cam-block');
     if (cb) cb.hidden = editorMode || shareMode;
+    var xb = document.getElementById('combo-block');
+    if (xb) xb.hidden = (gameMode !== 'duo') || editorMode || shareMode;
     var p1 = players[0];
     var p2 = players[1];
 
