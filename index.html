@@ -1134,6 +1134,10 @@
       <div class="row"><span>复位</span><b><kbd>Q</kbd><kbd>0</kbd><kbd>R</kbd></b></div>
     </div>
 
+    <div class="seg-block" id="cam-block">
+      <button type="button" class="invite-btn" id="cam-btn">镜头：跟随 ▸</button>
+    </div>
+
     <div class="seg-block" id="invite-block">
       <button type="button" class="invite-btn" id="invite-btn">叫上朋友（同键盘双人）</button>
     </div>
@@ -4261,6 +4265,13 @@
   var elWinShare = document.getElementById('win-share');
   if (elWinShare) elWinShare.addEventListener('click', copyCurrentToEditor);
 
+  var elCamBtn = document.getElementById('cam-btn');
+  if (elCamBtn) elCamBtn.addEventListener('click', function () {
+    camOn = !camOn;
+    elCamBtn.textContent = camOn ? '镜头：跟随 ▸' : '镜头：全景 ▸';
+    flash(camOn ? '镜头：跟随角色' : '镜头：全景（看全地图）');
+  });
+
   var elInviteBtn = document.getElementById('invite-btn');
   if (elInviteBtn) elInviteBtn.addEventListener('click', function () {
     var m = document.getElementById('play-mode');
@@ -4670,9 +4681,10 @@
 
   function canvasPoint(e) {
     var rect = canvas.getBoundingClientRect();
+    var view = MAP / (cam.zoom || 1);
     return {
-      x: (e.clientX - rect.left) * (MAP / rect.width),
-      y: (e.clientY - rect.top) * (MAP / rect.height)
+      x: cam.x + (e.clientX - rect.left) / rect.width * view,
+      y: cam.y + (e.clientY - rect.top) / rect.height * view
     };
   }
 
@@ -5426,15 +5438,53 @@
 
   /* 高清渲染：画布内部分辨率 = 逻辑尺寸 × 显示缩放 × 设备像素比
      逻辑坐标始终是 MAP（640），所有绘制代码不用改 */
+  var renderScale = 1;
   function applyRenderScale() {
     var dpr = Math.min(2, window.devicePixelRatio || 1);
     var rs = Math.max(1, scale * dpr);
+    renderScale = rs;
     var want = Math.round(MAP * rs);
     if (canvas.width !== want) {
       canvas.width = want;
       canvas.height = want;
     }
     ctx.setTransform(rs, 0, 0, rs, 0, 0);
+  }
+
+  /* ---------- 镜头（第 2 档）：单人跟随放大，双人自动框住两人 ---------- */
+  var cam = { x: 0, y: 0, zoom: 1 };
+  var camOn = true;                  // 右栏可切换：跟随 / 全景
+
+  function camClamp(v, view) {
+    if (view >= MAP) return (MAP - view) / 2;
+    return Math.max(0, Math.min(MAP - view, v));
+  }
+
+  function updateCamera(dt) {
+    var useCam = camOn && !editorMode && !shareMode && !!startCell && winner === null;
+    var tz = 1, tx = 0, ty = 0;
+    if (useCam) {
+      if (gameMode === 'solo') {
+        var p = players[0];
+        tz = 1.26;
+        var vw = MAP / tz, vh = MAP / tz;
+        tx = camClamp(p.x + BODY_W / 2 - vw / 2, vw);
+        ty = camClamp(p.y + BODY_H / 2 - 28 - vh / 2, vh);
+      } else {
+        var a = players[0], b = players[1];
+        var minX = Math.min(a.x, b.x), maxX = Math.max(a.x, b.x) + BODY_W;
+        var minY = Math.min(a.y, b.y), maxY = Math.max(a.y, b.y) + BODY_H;
+        var needW = (maxX - minX) + 200, needH = (maxY - minY) + 170;
+        tz = Math.max(1, Math.min(1.26, MAP / needW, MAP / needH));
+        var vw2 = MAP / tz, vh2 = MAP / tz;
+        tx = camClamp((minX + maxX) / 2 - vw2 / 2, vw2);
+        ty = camClamp((minY + maxY) / 2 - vh2 / 2, vh2);
+      }
+    }
+    var k = Math.min(1, dt * (useCam ? 9 : 7));
+    cam.zoom += (tz - cam.zoom) * k;
+    cam.x += (tx - cam.x) * k;
+    cam.y += (ty - cam.y) * k;
   }
 
   /* ---------- 碰撞（先预判、再落位） ---------- */
@@ -7314,6 +7364,8 @@
       sy = (Math.random() - 0.5) * 2 * shakeMag * k;
     }
     ctx.save();
+    var rsz = renderScale * cam.zoom;
+    ctx.setTransform(rsz, 0, 0, rsz, -cam.x * rsz, -cam.y * rsz);
     if (sx || sy) ctx.translate(sx, sy);
     drawGrid();
     drawTiles();
@@ -7527,6 +7579,8 @@
     syncLegendByMode();
     var ib = document.getElementById('invite-block');
     if (ib) ib.hidden = (gameMode === 'duo') || editorMode || shareMode;
+    var cb = document.getElementById('cam-block');
+    if (cb) cb.hidden = editorMode || shareMode;
     var p1 = players[0];
     var p2 = players[1];
 
@@ -7628,6 +7682,7 @@
       updateHud();
     }
 
+    updateCamera(dtReal);
     render();
     requestAnimationFrame(frame);
   }
